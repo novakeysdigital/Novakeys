@@ -1,0 +1,11 @@
+{
+  "firestore": { "rules": "firestore.rules", "indexes": "firestore.indexes.json" },
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json", "**/.*", "**/node_modules/**", "apps-script/**", "scripts/**", "*.md",
+      "firestore.rules", "firestore.indexes.json", "package.json", "package-lock.json"
+    ],
+    "rewrites": [{ "source": "/admin", "destination": "/admin/index.html" }]
+  }
+}

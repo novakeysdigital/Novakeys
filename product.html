@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="assets/logo-icon.png">
+    <title>Product Details - NovaKeys</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .product-detail { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; padding: 8rem 2rem 4rem; max-width: 1400px; margin: 0 auto; }
+        .product-gallery { position: relative; }
+        .product-main-image { width: 100%; border-radius: var(--radius-lg); aspect-ratio: 16/10; object-fit: cover; border: 1px solid var(--border-glass); }
+        .product-gallery-thumbs { display: flex; gap: 1rem; margin-top: 1rem; }
+        .product-thumb { width: 80px; height: 60px; border-radius: var(--radius-sm); object-fit: cover; cursor: pointer; border: 2px solid transparent; transition: var(--transition-fast); }
+        .product-thumb:hover, .product-thumb.active { border-color: var(--neon-blue); }
+        .product-info-detail h1 { font-size: 2rem; margin-bottom: 1rem; }
+        .product-meta { display: flex; gap: 1.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        .product-meta-item { display: flex; align-items: center; gap: 0.5rem; color: var(--text-secondary); font-size: 0.9rem; }
+        .product-meta-item i { color: var(--neon-blue); }
+        .product-price-detail { display: flex; align-items: center; gap: 1rem; margin-bottom: 2rem; padding: 1.5rem; background: var(--bg-glass); border-radius: var(--radius-lg); border: 1px solid var(--border-glass); }
+        .product-price-detail .price-current { font-size: 2.5rem; }
+        .product-description { color: var(--text-secondary); line-height: 1.8; margin-bottom: 2rem; }
+        .product-specs { margin-bottom: 2rem; }
+        .product-specs h3 { margin-bottom: 1rem; font-size: 1.1rem; }
+        .specs-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+        .spec-item { display: flex; justify-content: space-between; padding: 0.75rem 1rem; background: var(--bg-glass); border-radius: var(--radius-sm); font-size: 0.9rem; }
+        .spec-label { color: var(--text-muted); }
+        .spec-value { color: var(--text-primary); font-weight: 600; }
+        .product-actions { display: flex; gap: 1rem; flex-wrap: wrap; }
+        .quantity-selector { display: flex; align-items: center; gap: 0.5rem; background: var(--bg-glass); border-radius: var(--radius-md); padding: 0.5rem; border: 1px solid var(--border-glass); }
+        .quantity-selector button { width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--bg-secondary); color: var(--text-primary); border: none; cursor: pointer; font-size: 1.2rem; transition: var(--transition-fast); }
+        .quantity-selector button:hover { background: var(--neon-blue); color: var(--bg-primary); }
+        .quantity-selector input { width: 50px; text-align: center; background: transparent; border: none; color: var(--text-primary); font-size: 1.1rem; font-weight: 600; }
+        .related-products { padding: 4rem 2rem; max-width: 1400px; margin: 0 auto; }
+        @media (max-width: 768px) { .product-detail { grid-template-columns: 1fr; gap: 2rem; padding-top: 6rem; } }
+    </style>
+</head>
+<body>
+    <div class="particles"></div>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="nav-logo">
+                <img src="assets/logo.png" alt="NovaKeys">
+                <span>NovaKeys</span>
+            </a>
+            <div class="nav-links">
+                <a href="index.html">Home</a>
+                <a href="pages/gaming.html">Gaming</a>
+                <a href="pages/software.html">Software</a>
+                <a href="pages/subscriptions.html">Subscriptions</a>
+                <a href="pages/gift-cards.html">Gift Cards</a>
+            </div>
+            <div class="nav-actions">
+                <button class="nav-search-btn" onclick="UI.toggleSearch()"><i class="fas fa-search"></i></button>
+                <button class="nav-cart-btn" onclick="Cart.renderCartModal(); UI.openModal('cart-modal')" style="position: relative;">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span class="cart-count" style="display: none;">0</span>
+                </button>
+                <button class="nav-menu-btn" onclick="UI.toggleMobileMenu()" style="display: none;"><i class="fas fa-bars"></i></button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="mobile-menu">
+        <a href="index.html"><i class="fas fa-home"></i> Home</a>
+        <a href="pages/gaming.html"><i class="fas fa-gamepad"></i> Gaming</a>
+        <a href="pages/software.html"><i class="fas fa-laptop-code"></i> Software</a>
+        <a href="pages/subscriptions.html"><i class="fas fa-play-circle"></i> Subscriptions</a>
+        <a href="pages/gift-cards.html"><i class="fas fa-gift"></i> Gift Cards</a>
+    </div>
+
+    <div class="search-overlay">
+        <div class="search-container">
+            <div class="search-input-wrapper">
+                <input type="text" class="search-input" placeholder="Search products...">
+                <span class="search-close" onclick="UI.toggleSearch()">&times;</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="product-detail" id="product-detail">
+        <div class="text-center" style="grid-column: 1/-1; padding: 4rem;">
+            <i class="fas fa-spinner fa-spin" style="font-size: 2rem; color: var(--neon-blue);"></i>
+            <p style="margin-top: 1rem; color: var(--text-secondary);">Loading product...</p>
+        </div>
+    </div>
+
+    <section class="related-products">
+        <div class="section-header">
+            <h2 class="section-title">Related <span>Products</span></h2>
+        </div>
+        <div class="products-grid" id="related-products">
+            <div class="product-card skeleton" style="height: 350px;"></div>
+            <div class="product-card skeleton" style="height: 350px;"></div>
+            <div class="product-card skeleton" style="height: 350px;"></div>
+            <div class="product-card skeleton" style="height: 350px;"></div>
+        </div>
+    </section>
+
+    <div class="modal-overlay" id="cart-modal">
+        <div class="modal" style="max-width: 500px;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-shopping-cart"></i> Your Cart</h3>
+                <button class="modal-close" onclick="UI.closeModal('cart-modal')">&times;</button>
+            </div>
+            <div class="modal-body"></div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-bottom" style="border-top: none; padding-top: 0;">
+                <p class="footer-copyright">&copy; 2024 NovaKeys. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/firebase-config.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const productId = urlParams.get('id');
+
+            if (!productId) {
+                document.getElementById('product-detail').innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 4rem;"><h2>Product not found</h2></div>';
+                return;
+            }
+
+            Products.load(() => {
+                const product = Products.getById(productId);
+                if (!product) {
+                    document.getElementById('product-detail').innerHTML = '<div style="grid-column: 1/-1; text-align: center; padding: 4rem;"><h2>Product not found</h2></div>';
+                    return;
+                }
+
+                const discount = Utils.calculateDiscount(product.oldPrice, product.price);
+
+                document.getElementById('product-detail').innerHTML = `
+                    <div class="product-gallery">
+                        <img src="${product.image}" alt="${product.name}" class="product-main-image" id="main-image">
+                        <div class="product-gallery-thumbs">
+                            <img src="${product.image}" class="product-thumb active" onclick="document.getElementById('main-image').src='${product.image}'">
+                            ${product.gallery ? product.gallery.map(img => `<img src="${img}" class="product-thumb" onclick="document.getElementById('main-image').src='${img}'">`).join('') : ''}
+                        </div>
+                    </div>
+                    <div class="product-info-detail">
+                        <div style="margin-bottom: 0.5rem;">
+                            ${product.instantDelivery ? '<span class="badge badge-instant"><i class="fas fa-bolt"></i> Instant Delivery</span>' : ''}
+                            ${discount > 0 ? `<span class="badge badge-discount">-${discount}% OFF</span>` : ''}
+                        </div>
+                        <h1>${product.name}</h1>
+                        <div class="product-meta">
+                            <span class="product-meta-item"><i class="fas fa-layer-group"></i> ${product.category}</span>
+                            <span class="product-meta-item"><i class="fas fa-desktop"></i> ${product.platform}</span>
+                            <span class="product-meta-item"><i class="fas fa-globe"></i> ${product.region}</span>
+                            <span class="product-meta-item"><i class="fas fa-box"></i> ${product.stock} in stock</span>
+                        </div>
+                        <div class="product-price-detail">
+                            <span class="price price-current">${Utils.formatPrice(product.price)}</span>
+                            ${product.oldPrice ? `<span class="price price-old">${Utils.formatPrice(product.oldPrice)}</span>` : ''}
+                            ${discount > 0 ? `<span class="price price-discount">Save ${discount}%</span>` : ''}
+                        </div>
+                        <div class="product-description">
+                            <p>${product.description}</p>
+                        </div>
+                        <div class="product-specs">
+                            <h3><i class="fas fa-list-ul" style="color: var(--neon-blue); margin-right: 0.5rem;"></i>Specifications</h3>
+                            <div class="specs-list">
+                                ${Object.entries(product.specifications || {}).map(([key, value]) => `
+                                    <div class="spec-item">
+                                        <span class="spec-label">${key.charAt(0).toUpperCase() + key.slice(1)}</span>
+                                        <span class="spec-value">${value}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                        <div class="product-actions">
+                            <div class="quantity-selector">
+                                <button onclick="const q=document.getElementById('qty'); if(q.value>1) q.value--">-</button>
+                                <input type="number" id="qty" value="1" min="1" max="${product.stock}" readonly>
+                                <button onclick="const q=document.getElementById('qty'); if(q.value<${product.stock}) q.value++">+</button>
+                            </div>
+                            <button class="btn btn-primary btn-lg" onclick="const q=parseInt(document.getElementById('qty').value); Cart.add(${JSON.stringify(product).replace(/"/g, '&quot;')}, q)">
+                                <i class="fas fa-shopping-cart"></i> Add to Cart
+                            </button>
+                            <a href="checkout.html?product=${product.id}" class="btn btn-secondary btn-lg">
+                                <i class="fas fa-credit-card"></i> Buy Now
+                            </a>
+                        </div>
+                    </div>
+                `;
+
+                // Load related products
+                const related = AppState.products
+                    .filter(p => p.category === product.category && p.id !== product.id)
+                    .slice(0, 4);
+                Products.renderGrid(related, 'related-products', 'No related products');
+            });
+        });
+    </script>
+</body>
+</html>

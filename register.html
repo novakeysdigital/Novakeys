@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="assets/logo-icon.png">
+    <title>Create Account - NovaKeys</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .auth-body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 7rem 2rem 3rem; }
+        .auth-card { width: 100%; max-width: 420px; background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 2.5rem; backdrop-filter: blur(20px); box-shadow: var(--shadow-card); }
+        .auth-logo { text-align: center; margin-bottom: 2rem; }
+        .auth-logo img { height: 56px; margin-bottom: 1rem; }
+        .auth-err { display: none; background: rgba(255,45,149,0.1); border: 1px solid rgba(255,45,149,0.3); color: var(--neon-pink); padding: 0.875rem 1rem; border-radius: var(--radius-md); margin-bottom: 1rem; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+    <div class="particles"></div>
+    <div class="auth-body">
+        <div class="auth-card">
+            <div class="auth-logo"><img src="assets/logo.png" alt="NovaKeys"><h1 style="font-family: var(--font-display);">Create Account</h1><p style="color: var(--text-muted); margin-top: 0.5rem;">Join NovaKeys to track your orders and keys</p></div>
+            <div class="auth-err" id="auth-err"></div>
+            <form id="register-form">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group"><label class="form-label">First Name</label><input type="text" id="reg-first" class="form-input" required></div>
+                    <div class="form-group"><label class="form-label">Last Name</label><input type="text" id="reg-last" class="form-input" required></div>
+                </div>
+                <div class="form-group"><label class="form-label">Email Address</label><input type="email" id="reg-email" class="form-input" required autocomplete="email"></div>
+                <div class="form-group"><label class="form-label">Phone Number</label><input type="tel" id="reg-phone" class="form-input"></div>
+                <div class="form-group"><label class="form-label">Password (min 6 characters)</label><input type="password" id="reg-pass" class="form-input" minlength="6" required autocomplete="new-password"></div>
+                <button type="submit" class="btn btn-primary w-full" style="margin-top: 0.5rem;"><i class="fas fa-user-plus"></i> Create Account</button>
+            </form>
+            <p style="text-align: center; margin-top: 1.5rem; font-size: 0.9rem; color: var(--text-secondary);">Already have an account? <a href="login.html" id="register-login-link" style="color: var(--neon-blue);">Sign in</a></p>
+            <a href="index.html" style="display: block; text-align: center; margin-top: 1rem; color: var(--text-muted); font-size: 0.85rem;"><i class="fas fa-arrow-left"></i> Back to Website</a>
+        </div>
+    </div>
+    <script src="js/firebase-config.js"></script>
+    <script>
+        function safeRedirectTarget() {
+            const raw = new URLSearchParams(window.location.search).get('redirect') || '';
+            // Only allow a plain relative path within this site — never an absolute URL or protocol-relative one.
+            if (!raw || raw.startsWith('//') || /:\/\//.test(raw) || raw.startsWith('/')) return 'account.html';
+            return raw;
+        }
+        const redirectTarget = safeRedirectTarget();
+        document.getElementById('register-login-link').href = 'login.html?redirect=' + encodeURIComponent(redirectTarget);
+
+        document.getElementById('register-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const err = document.getElementById('auth-err'); err.style.display = 'none';
+            if (window.IS_DEMO_MODE) { err.textContent = 'Firebase is not configured. Demo mode cannot register.'; err.style.display = 'block'; return; }
+            try {
+                const cred = await window.firebaseAuth.createUserWithEmailAndPassword(
+                    document.getElementById('reg-email').value.trim(),
+                    document.getElementById('reg-pass').value);
+                await window.firebaseCollections.customers.doc(cred.user.uid).set({
+                    firstName: document.getElementById('reg-first').value.trim(),
+                    lastName: document.getElementById('reg-last').value.trim(),
+                    phone: document.getElementById('reg-phone').value.trim(),
+                    email: cred.user.email,
+                    orders: 0,
+                    totalSpent: 0,
+                    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                window.location.href = redirectTarget;
+            } catch (ex) {
+                let msg = 'Registration failed. Please try again.';
+                if (ex.code === 'auth/email-already-in-use') msg = 'This email is already registered.';
+                else if (ex.code === 'auth/weak-password') msg = 'Password must be at least 6 characters.';
+                else if (ex.code === 'auth/invalid-email') msg = 'Invalid email address.';
+                err.textContent = msg; err.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>

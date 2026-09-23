@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuth() { return request.auth != null; }
+    function isAdmin() { return isAuth() && request.auth.token.admin == true; }
+
+    // Products: public read, admin write
+    match /products/{id}   { allow read: if true; allow write: if isAdmin(); }
+
+    // Categories: public read, admin write
+    match /categories/{id} { allow read: if true; allow write: if isAdmin(); }
+
+    // Product Keys: admin manages; customer reads ONLY keys assigned to them on completed orders.
+    // Key assignment (marking status:'sold', setting customerId/orderId) is performed by the admin
+    // from the browser inside a Firestore transaction (see admin.js completeOrder), since there is
+    // no Cloud Functions trigger anymore. It remains admin-only and atomic.
+    match /productKeys/{id} {
+      allow read: if isAdmin() || (isAuth() && resource.data.customerId == request.auth.uid && resource.data.status == 'sold');
+      allow write: if isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // Orders — NO Cloud Functions. Order creation is validated entirely
+    // by these rules against live /products data via get(). Price,
+    // name, image, and currency are never trusted from the client.
+    //
+    // Architectural limitation (documented, not hidden): Firestore Rules
+    // cannot query aggregate stock/available-key counts, so *stock is
+    // not enforced at order-creation time*. This is safe because a new
+    // order only ever starts at "pending_payment" — no product key is
+    // reserved or delivered yet. Real stock enforcement happens when an
+    // admin marks an order "completed": that step runs a client-side
+    // Firestore transaction (admin-authenticated) that atomically claims
+    // available keys, so two orders can never be assigned the same key,
+    // and an order can never be completed without enough stock.
+    // ------------------------------------------------------------------
+    match /orders/{orderId} {
+      allow read: if isAdmin() || (isAuth() && resource.data.customerId == request.auth.uid);
+
+      allow create: if isAuth() && validNewOrder(request.resource.data);
+
+      // Customer may only: (a) attach their payment reference / mark the receipt as
+      // submitted after uploading it via the Apps Script endpoint, moving
+      // pending_payment -> payment_submitted (or retry payment_submitted -> payment_submitted
+      // on a failed email); or (b) do nothing else. All privileged fields (price fields,
+      // items, currency, customerId, deliveryKeys, adminNotes, admin-only status values)
+      // are immutable to the customer.
+      allow update: if isAdmin() || (isAuth() && validCustomerReceiptUpdate(orderId));
+
+      allow delete: if isAdmin();
+    }
+
+    function paymentCurrency(method) {
+      return method == 'redot' ? 'USD' : method == 'paypal' ? 'USD' : method == 'baridi' ? 'DZD' : null;
+    }
+
+    // Re-prices/validates a single order line item against the live product document.
+    // Uses get() — counts against the per-request document-access quota, which is why
+    // MAX_ITEMS below is capped at 6.
+    //
+    // `currency` selects which stored price the item must match: p.price (USD) for
+    // paypal/redot, or p.priceDZD (DZD) for baridi. These are two separate admin-set fields
+    // on the product, never one converted from the other by a rate — a converted number
+    // would need float-equality arithmetic re-derived here to stay tamper-proof, which is
+    // fragile to get exactly right against a client's floating-point math. A product with no
+    // priceDZD set (null, 0, or not a positive number) simply cannot be bought in DZD; the
+    // customer must be shown a different payment method, which js/app.js's Orders.create
+    // already enforces before it ever tries to write this document.
+    function validItem(item, currency) {
+      let p = get(/databases/$(database)/documents/products/$(item.productId)).data;
+      return item.keys().hasOnly(['productId', 'name', 'image', 'price', 'quantity']) &&
+        item.quantity is int && item.quantity > 0 && item.quantity <= 10 &&
+        p.disabled != true &&
+        (currency == 'DZD'
+          ? (p.priceDZD is number && p.priceDZD > 0 && item.price == p.priceDZD)
+          : item.price == p.price) &&
+        item.name == p.name &&
+        item.image == (p.image is string ? p.image : '');
+    }
+
+    function itemAmount(items, i) {
+      return i < items.size() ? items[i].price * items[i].quantity : 0;
+    }
+
+    function validNewOrder(o) {
+      let items = o.items;
+      let n = items.size();
+      let currency = paymentCurrency(o.paymentMethod);
+      return o.keys().hasAll([
+          'customerId', 'customerFirstName', 'customerLastName', 'customerEmail', 'customerPhone',
+          'items', 'subtotal', 'total', 'currency', 'paymentMethod', 'paymentReference',
+          'orderStatus', 'status', 'paymentStatus', 'receiptEmailStatus'
+        ]) &&
+        o.customerId == request.auth.uid &&
+        o.customerFirstName is string && o.customerFirstName.size() > 0 && o.customerFirstName.size() <= 80 &&
+        o.customerLastName  is string && o.customerLastName.size()  > 0 && o.customerLastName.size()  <= 80 &&
+        o.customerEmail is string && o.customerEmail.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$') &&
+        o.customerPhone is string && o.customerPhone.size() > 0 && o.customerPhone.size() <= 30 &&
+        (!('notes' in o) || (o.notes is string && o.notes.size() <= 1000)) &&
+        currency != null && o.currency == currency &&
+        o.paymentReference is string && o.paymentReference.size() > 0 && o.paymentReference.size() <= 120 &&
+        items is list && n > 0 && n <= 6 &&
+        (n < 1 || validItem(items[0], currency)) && (n < 2 || validItem(items[1], currency)) &&
+        (n < 3 || validItem(items[2], currency)) && (n < 4 || validItem(items[3], currency)) &&
+        (n < 5 || validItem(items[4], currency)) && (n < 6 || validItem(items[5], currency)) &&
+        o.subtotal == itemAmount(items,0)+itemAmount(items,1)+itemAmount(items,2)+itemAmount(items,3)+itemAmount(items,4)+itemAmount(items,5) &&
+        o.total == o.subtotal &&
+        o.orderStatus == 'pending_payment' && o.status == 'pending_payment' &&
+        o.paymentStatus == 'unpaid' &&
+        o.receiptEmailStatus == 'pending' &&
+        !('deliveryKeys' in o) && !('adminNotes' in o);
+    }
+
+    function validCustomerReceiptUpdate(orderId) {
+      let before = resource.data;
+      let after = request.resource.data;
+      let changed = after.diff(before).affectedKeys();
+      return before.customerId == request.auth.uid &&
+        changed.hasOnly(['paymentReference', 'orderStatus', 'status', 'receiptEmailStatus', 'receiptSubmittedAt', 'updatedAt']) &&
+        before.orderStatus in ['pending_payment', 'payment_submitted'] &&
+        after.orderStatus == after.status && after.orderStatus in ['pending_payment', 'payment_submitted'] &&
+        after.receiptEmailStatus in ['pending', 'sent', 'failed'] &&
+        (!('paymentReference' in changed) || (after.paymentReference is string && after.paymentReference.size() > 0 && after.paymentReference.size() <= 120));
+    }
+
+    // Customers: owner or admin
+    match /customers/{id} {
+      allow read: if isAdmin() || (isAuth() && request.auth.uid == id);
+      allow create: if isAuth() && request.auth.uid == id;
+      allow update: if isAdmin() || (isAuth() && request.auth.uid == id);
+      allow delete: if isAdmin();
+    }
+
+    // Settings: public read, admin write
+    match /settings/{id}   { allow read: if true; allow write: if isAdmin(); }
+
+    match /reviews/{id}    { allow read: if true; allow write: if isAdmin(); }
+    match /heroSlides/{id} { allow read: if true; allow write: if isAdmin(); }
+    // Newsletter subscribers: public create (no login required), but with basic field validation
+    // to reject junk/malicious documents — this endpoint has no App Check/rate limiting in front of it.
+    function validSubscriber() {
+      return request.resource.data.keys().hasAll(['email']) &&
+             request.resource.data.email is string &&
+             request.resource.data.email.size() > 3 &&
+             request.resource.data.email.size() < 200;
+    }
+    match /subscribers/{id}{ allow read: if isAdmin(); allow create: if validSubscriber(); allow update, delete: if isAdmin(); }
+    match /activityLog/{id}{ allow read, write: if isAdmin(); }
+    // Notifications: admin manages fully. A signed-in customer may additionally create a single,
+    // tightly-shaped "new_order" notification for their own order (this replaces the notification
+    // the old Cloud Function used to write via the Admin SDK) — never read/update/delete.
+    function validOrderNotification() {
+      let n = request.resource.data;
+      return n.keys().hasOnly(['type','title','message','orderId','read','createdAt']) &&
+        n.type == 'new_order' && n.read == false &&
+        n.title is string && n.title.size() <= 120 &&
+        n.message is string && n.message.size() <= 300 &&
+        n.orderId is string &&
+        get(/databases/$(database)/documents/orders/$(n.orderId)).data.customerId == request.auth.uid;
+    }
+    match /notifications/{id}{
+      allow read, update, delete: if isAdmin();
+      allow create: if isAdmin() || (isAuth() && validOrderNotification());
+    }
+    match /coupons/{id}    { allow read, write: if isAdmin(); }
+    match /admin/{id}      { allow read, write: if isAdmin(); }
+    match /homepage/{id}   { allow read: if true; allow write: if isAdmin(); }
+    match /footer/{id}     { allow read: if true; allow write: if isAdmin(); }
+    match /faq/{id}        { allow read: if true; allow write: if isAdmin(); }
+    match /seo/{id}        { allow read: if true; allow write: if isAdmin(); }
+    match /announcements/{id} { allow read: if true; allow write: if isAdmin(); }
+    match /languages/{id}  { allow read: if true; allow write: if isAdmin(); }
+  }
+}

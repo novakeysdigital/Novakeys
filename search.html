@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="assets/logo-icon.png">
+    <title>Search Products - NovaKeys</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .search-page { padding-top: 100px; min-height: 100vh; }
+        .search-sidebar { background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 1.5rem; height: fit-content; }
+        .filter-group { margin-bottom: 1.5rem; }
+        .filter-group h4 { margin-bottom: 0.75rem; font-size: 0.95rem; color: var(--text-secondary); }
+        .filter-option { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0; cursor: pointer; color: var(--text-secondary); font-size: 0.9rem; transition: var(--transition-fast); }
+        .filter-option:hover { color: var(--neon-blue); }
+        .filter-option input { accent-color: var(--neon-blue); }
+        .price-range { display: flex; gap: 0.5rem; align-items: center; }
+        .price-range input { width: 80px; padding: 0.5rem; background: var(--bg-glass); border: 1px solid var(--border-glass); border-radius: var(--radius-sm); color: var(--text-primary); }
+        .search-layout { display: grid; grid-template-columns: 280px 1fr; gap: 2rem; max-width: 1400px; margin: 0 auto; padding: 2rem; }
+        .search-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem; }
+        .search-sort { display: flex; align-items: center; gap: 0.5rem; }
+        .search-sort select { padding: 0.5rem 1rem; background: var(--bg-glass); border: 1px solid var(--border-glass); border-radius: var(--radius-sm); color: var(--text-primary); }
+        @media (max-width: 768px) { .search-layout { grid-template-columns: 1fr; } .search-sidebar { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="particles"></div>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="nav-logo">
+                <img src="assets/logo.png" alt="NovaKeys">
+                <span>NovaKeys</span>
+            </a>
+            <div class="nav-links">
+                <a href="index.html">Home</a>
+                <a href="pages/gaming.html">Gaming</a>
+                <a href="pages/software.html">Software</a>
+                <a href="pages/subscriptions.html">Subscriptions</a>
+                <a href="pages/gift-cards.html">Gift Cards</a>
+            </div>
+            <div class="nav-actions">
+                <button class="nav-search-btn" onclick="UI.toggleSearch()"><i class="fas fa-search"></i></button>
+                <button class="nav-cart-btn" onclick="Cart.renderCartModal(); UI.openModal('cart-modal')" style="position: relative;">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span class="cart-count" style="display: none;">0</span>
+                </button>
+                <button class="nav-menu-btn" onclick="UI.toggleMobileMenu()" style="display: none;"><i class="fas fa-bars"></i></button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="mobile-menu">
+        <a href="index.html"><i class="fas fa-home"></i> Home</a>
+        <a href="pages/gaming.html"><i class="fas fa-gamepad"></i> Gaming</a>
+        <a href="pages/software.html"><i class="fas fa-laptop-code"></i> Software</a>
+        <a href="pages/subscriptions.html"><i class="fas fa-play-circle"></i> Subscriptions</a>
+        <a href="pages/gift-cards.html"><i class="fas fa-gift"></i> Gift Cards</a>
+    </div>
+
+    <div class="search-page">
+        <div class="page-header">
+            <div class="section-container">
+                <h1 class="page-title">Search <span class="gradient-text">Products</span></h1>
+                <div class="page-breadcrumb">
+                    <a href="index.html">Home</a>
+                    <i class="fas fa-chevron-right" style="font-size: 0.7rem;"></i>
+                    <span>Search</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="search-layout">
+            <aside class="search-sidebar">
+                <h3 style="margin-bottom: 1.5rem;"><i class="fas fa-filter" style="color: var(--neon-blue); margin-right: 0.5rem;"></i>Filters</h3>
+
+                <div class="filter-group">
+                    <h4>Category</h4>
+                    <label class="filter-option"><input type="radio" name="category" value="all" checked onchange="applyFilters()"> All Categories</label>
+                    <label class="filter-option"><input type="radio" name="category" value="gaming" onchange="applyFilters()"> Gaming</label>
+                    <label class="filter-option"><input type="radio" name="category" value="software" onchange="applyFilters()"> Software</label>
+                    <label class="filter-option"><input type="radio" name="category" value="subscriptions" onchange="applyFilters()"> Subscriptions</label>
+                    <label class="filter-option"><input type="radio" name="category" value="gift-cards" onchange="applyFilters()"> Gift Cards</label>
+                </div>
+
+                <div class="filter-group">
+                    <h4>Price Range</h4>
+                    <div class="price-range">
+                        <input type="number" id="min-price" placeholder="Min" value="0" onchange="applyFilters()">
+                        <span style="color: var(--text-muted);">-</span>
+                        <input type="number" id="max-price" placeholder="Max" value="1000" onchange="applyFilters()">
+                    </div>
+                </div>
+
+                <div class="filter-group">
+                    <h4>Platform</h4>
+                    <label class="filter-option"><input type="checkbox" value="Steam" onchange="applyFilters()"> Steam</label>
+                    <label class="filter-option"><input type="checkbox" value="Xbox" onchange="applyFilters()"> Xbox</label>
+                    <label class="filter-option"><input type="checkbox" value="PlayStation" onchange="applyFilters()"> PlayStation</label>
+                    <label class="filter-option"><input type="checkbox" value="Windows" onchange="applyFilters()"> Windows</label>
+                    <label class="filter-option"><input type="checkbox" value="Netflix" onchange="applyFilters()"> Netflix</label>
+                    <label class="filter-option"><input type="checkbox" value="Spotify" onchange="applyFilters()"> Spotify</label>
+                </div>
+
+                <button class="btn btn-glass w-full" onclick="resetFilters()">
+                    <i class="fas fa-undo"></i> Reset Filters
+                </button>
+            </aside>
+
+            <div>
+                <div class="search-header">
+                    <p id="search-count" style="color: var(--text-secondary);">Loading products...</p>
+                    <div class="search-sort">
+                        <span style="color: var(--text-muted); font-size: 0.9rem;">Sort by:</span>
+                        <select id="sort-select" onchange="applyFilters()">
+                            <option value="newest">Newest</option>
+                            <option value="price-low">Price: Low to High</option>
+                            <option value="price-high">Price: High to Low</option>
+                            <option value="name">Name</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="products-grid" id="search-results">
+                    <div class="product-card skeleton" style="height: 350px;"></div>
+                    <div class="product-card skeleton" style="height: 350px;"></div>
+                    <div class="product-card skeleton" style="height: 350px;"></div>
+                    <div class="product-card skeleton" style="height: 350px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="cart-modal">
+        <div class="modal" style="max-width: 500px;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-shopping-cart"></i> Your Cart</h3>
+                <button class="modal-close" onclick="UI.closeModal('cart-modal')">&times;</button>
+            </div>
+            <div class="modal-body"></div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-bottom" style="border-top: none; padding-top: 0;">
+                <p class="footer-copyright">&copy; 2024 NovaKeys. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/firebase-config.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        function applyFilters() {
+            const category = document.querySelector('input[name="category"]:checked')?.value || 'all';
+            const minPrice = parseFloat(document.getElementById('min-price').value) || 0;
+            const maxPrice = parseFloat(document.getElementById('max-price').value) || 1000;
+            const platforms = Array.from(document.querySelectorAll('.filter-option input[type="checkbox"]:checked')).map(cb => cb.value);
+            const sort = document.getElementById('sort-select').value;
+
+            let results = Products.search('', { category, minPrice, maxPrice });
+
+            if (platforms.length > 0) {
+                results = results.filter(p => platforms.includes(p.platform));
+            }
+
+            // Sort
+            switch(sort) {
+                case 'price-low': results.sort((a, b) => a.price - b.price); break;
+                case 'price-high': results.sort((a, b) => b.price - a.price); break;
+                case 'name': results.sort((a, b) => a.name.localeCompare(b.name)); break;
+                default: results.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+            }
+
+            Products.renderGrid(results, 'search-results', 'No products match your filters');
+            document.getElementById('search-count').textContent = `${results.length} product${results.length !== 1 ? 's' : ''} found`;
+        }
+
+        function resetFilters() {
+            document.querySelector('input[name="category"][value="all"]').checked = true;
+            document.getElementById('min-price').value = 0;
+            document.getElementById('max-price').value = 1000;
+            document.querySelectorAll('.filter-option input[type="checkbox"]').forEach(cb => cb.checked = false);
+            document.getElementById('sort-select').value = 'newest';
+            applyFilters();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            Products.load(() => {
+                applyFilters();
+            });
+        });
+    </script>
+</body>
+</html>

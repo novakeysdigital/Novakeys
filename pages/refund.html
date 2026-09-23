@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="../assets/logo-icon.png">
+    <title>Refund Policy - NovaKeys</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="../css/style.css">
+    <style>
+        .legal-content { max-width: 900px; margin: 0 auto; line-height: 1.8; }
+        .legal-content h2 { color: var(--neon-blue); margin: 2rem 0 1rem; font-size: 1.3rem; }
+        .legal-content p { color: var(--text-secondary); margin-bottom: 1rem; }
+        .legal-content ul { color: var(--text-secondary); margin-left: 1.5rem; margin-bottom: 1rem; }
+        .legal-content ul li { margin-bottom: 0.5rem; list-style-type: disc; }
+        .refund-eligible { background: rgba(0, 245, 212, 0.05); border: 1px solid rgba(0, 245, 212, 0.2); border-radius: var(--radius-lg); padding: 1.5rem; margin: 1rem 0; }
+        .refund-not-eligible { background: rgba(255, 45, 149, 0.05); border: 1px solid rgba(255, 45, 149, 0.2); border-radius: var(--radius-lg); padding: 1.5rem; margin: 1rem 0; }
+    </style>
+</head>
+<body>
+    <div class="particles"></div>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="../index.html" class="nav-logo">
+                <img src="../assets/logo.png" alt="NovaKeys">
+                <span>NovaKeys</span>
+            </a>
+            <div class="nav-links">
+                <a href="../index.html">Home</a>
+                <a href="gaming.html">Gaming</a>
+                <a href="software.html">Software</a>
+                <a href="subscriptions.html">Subscriptions</a>
+                <a href="gift-cards.html">Gift Cards</a>
+            </div>
+            <div class="nav-actions">
+                <button class="nav-search-btn" onclick="UI.toggleSearch()"><i class="fas fa-search"></i></button>
+                <button class="nav-menu-btn" onclick="UI.toggleMobileMenu()" style="display: none;"><i class="fas fa-bars"></i></button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="page-header">
+        <div class="section-container">
+            <h1 class="page-title">Refund <span class="gradient-text">Policy</span></h1>
+            <div class="page-breadcrumb">
+                <a href="../index.html">Home</a>
+                <i class="fas fa-chevron-right" style="font-size: 0.7rem;"></i>
+                <span>Refund</span>
+            </div>
+        </div>
+    </div>
+
+    <section class="section">
+        <div class="section-container legal-content">
+            <p><strong>Last Updated:</strong> January 2024</p>
+
+            <h2>Refund Eligibility</h2>
+            <div class="refund-eligible">
+                <h4 style="color: var(--neon-cyan); margin-bottom: 0.75rem;"><i class="fas fa-check-circle"></i> Eligible for Refund</h4>
+                <ul>
+                    <li>Non-working or invalid product keys (reported within 24 hours)</li>
+                    <li>Product not as described</li>
+                    <li>Duplicate orders</li>
+                    <li>Technical issues preventing product use</li>
+                </ul>
+            </div>
+
+            <div class="refund-not-eligible">
+                <h4 style="color: var(--neon-pink); margin-bottom: 0.75rem;"><i class="fas fa-times-circle"></i> Not Eligible for Refund</h4>
+                <ul>
+                    <li>Products that have been redeemed or used</li>
+                    <li>Change of mind after delivery</li>
+                    <li>Issues caused by user error or system incompatibility</li>
+                    <li>Orders older than 24 hours (unless special circumstances)</li>
+                    <li>Gift cards that have been activated</li>
+                </ul>
+            </div>
+
+            <h2>Refund Process</h2>
+            <p>To request a refund:</p>
+            <ul>
+                <li>Contact our support team within 24 hours of delivery</li>
+                <li>Provide your order ID and detailed description of the issue</li>
+                <li>Include screenshots or error messages if applicable</li>
+                <li>Allow up to 3-5 business days for processing</li>
+            </ul>
+
+            <h2>Refund Methods</h2>
+            <p>Refunds will be issued using the original payment method whenever possible. For manual payments, refunds will be processed through the same channel used for payment.</p>
+
+            <h2>Processing Time</h2>
+            <p>Refund requests are typically processed within 3-5 business days. The time for funds to appear in your account may vary depending on your payment provider.</p>
+
+            <h2>Contact</h2>
+            <p>For refund requests or questions, contact us at support@novakeys.com or via WhatsApp.</p>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-bottom" style="border-top: none; padding-top: 0;">
+                <p class="footer-copyright">&copy; 2024 NovaKeys. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="../js/firebase-config.js"></script>
+    <script src="../js/app.js"></script>
+</body>
+</html>

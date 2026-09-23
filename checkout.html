@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/png" href="assets/logo-icon.png">
+    <title>Checkout - NovaKeys</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <!-- PayPal SDK loads dynamically from Site Settings (paypalClientId) via js/app.js -->
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .checkout-container { display: grid; grid-template-columns: 1fr 400px; gap: 3rem; max-width: 1200px; margin: 0 auto; padding: 8rem 2rem 4rem; }
+        .checkout-form { background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 2rem; }
+        .checkout-summary { background: var(--bg-card); border: 1px solid var(--border-glass); border-radius: var(--radius-lg); padding: 2rem; height: fit-content; position: sticky; top: 100px; }
+        .checkout-item { display: flex; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--border-glass); }
+        .checkout-item img { width: 60px; height: 60px; object-fit: cover; border-radius: var(--radius-sm); }
+        .checkout-item-info { flex: 1; }
+        .checkout-item-info h4 { font-size: 0.9rem; margin-bottom: 0.25rem; }
+        .checkout-item-info p { font-size: 0.8rem; color: var(--text-muted); }
+        .checkout-total { display: flex; justify-content: space-between; padding: 1rem 0; font-size: 1.1rem; font-weight: 700; border-top: 2px solid var(--border-glass); margin-top: 1rem; }
+        .payment-methods { display: flex; flex-direction: column; gap: 0.75rem; margin: 1.5rem 0; }
+        .payment-method-option { display: flex; align-items: center; gap: 1rem; padding: 1rem; background: var(--bg-glass); border: 2px solid var(--border-glass); border-radius: var(--radius-md); cursor: pointer; transition: var(--transition-fast); }
+        .payment-method-option:hover { border-color: rgba(0, 212, 255, 0.3); }
+        .payment-method-option.selected { border-color: var(--neon-blue); background: rgba(0, 212, 255, 0.05); }
+        .payment-method-option i { font-size: 1.5rem; width: 40px; text-align: center; }
+        .payment-method-option .fa-paypal { color: #0070ba; }
+        .payment-method-option .fa-university { color: var(--neon-blue); }
+        .payment-method-option .fa-credit-card { color: var(--neon-purple); }
+        .payment-details { margin-top: 1.5rem; }
+        @media (max-width: 968px) { .checkout-container { grid-template-columns: 1fr; } .checkout-summary { position: static; } }
+    </style>
+</head>
+<body>
+    <div class="particles"></div>
+    <nav class="navbar">
+        <div class="nav-container">
+            <a href="index.html" class="nav-logo">
+                <img src="assets/logo.png" alt="NovaKeys">
+                <span>NovaKeys</span>
+            </a>
+            <div class="nav-links">
+                <a href="index.html">Home</a>
+                <a href="pages/gaming.html">Gaming</a>
+                <a href="pages/software.html">Software</a>
+                <a href="pages/subscriptions.html">Subscriptions</a>
+                <a href="pages/gift-cards.html">Gift Cards</a>
+            </div>
+            <div class="nav-actions">
+                <button class="nav-search-btn" onclick="UI.toggleSearch()"><i class="fas fa-search"></i></button>
+                <button class="nav-cart-btn" onclick="Cart.renderCartModal(); UI.openModal('cart-modal')" style="position: relative;">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span class="cart-count" style="display: none;">0</span>
+                </button>
+                <button class="nav-menu-btn" onclick="UI.toggleMobileMenu()" style="display: none;"><i class="fas fa-bars"></i></button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="mobile-menu">
+        <a href="index.html"><i class="fas fa-home"></i> Home</a>
+        <a href="pages/gaming.html"><i class="fas fa-gamepad"></i> Gaming</a>
+        <a href="pages/software.html"><i class="fas fa-laptop-code"></i> Software</a>
+        <a href="pages/subscriptions.html"><i class="fas fa-play-circle"></i> Subscriptions</a>
+        <a href="pages/gift-cards.html"><i class="fas fa-gift"></i> Gift Cards</a>
+    </div>
+
+    <div id="checkout-auth-overlay" style="min-height:60vh;display:flex;align-items:center;justify-content:center;padding:8rem 2rem 4rem;text-align:center;">
+        <div>
+            <i class="fas fa-circle-notch fa-spin" style="font-size:2rem;color:var(--neon-blue);"></i>
+            <p style="margin-top:1rem;color:var(--text-muted);">Checking your account...</p>
+        </div>
+    </div>
+
+    <div class="checkout-container" id="checkout-container" style="display:none;">
+        <div>
+            <h2 style="margin-bottom: 1.5rem;"><i class="fas fa-user" style="color: var(--neon-blue);"></i> Customer Information</h2>
+            <div class="checkout-form">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label class="form-label">First Name *</label>
+                        <input type="text" id="firstName" class="form-input" placeholder="John" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Last Name *</label>
+                        <input type="text" id="lastName" class="form-input" placeholder="Doe" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Email Address *</label>
+                    <input type="email" id="email" class="form-input" placeholder="john@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Phone Number *</label>
+                    <input type="tel" id="phone" class="form-input" placeholder="+1 234 567 890" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Order Notes (Optional)</label>
+                    <textarea id="notes" class="form-textarea" placeholder="Any special instructions..."></textarea>
+                </div>
+            </div>
+
+            <h2 style="margin: 2rem 0 1.5rem;"><i class="fas fa-credit-card" style="color: var(--neon-purple);"></i> Payment Method</h2>
+            <div class="checkout-form">
+                <div class="payment-methods">
+                    <div class="payment-method-option selected" onclick="selectPayment('paypal')" id="pay-paypal">
+                        <i class="fab fa-paypal"></i>
+                        <div>
+                            <div style="font-weight: 600;">PayPal</div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted);">Pay securely with PayPal</div>
+                        </div>
+                    </div>
+                    <div class="payment-method-option" onclick="selectPayment('baridi')" id="pay-baridi">
+                        <i class="fas fa-university"></i>
+                        <div>
+                            <div style="font-weight: 600;">BaridiMob</div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted);">Manual bank transfer</div>
+                        </div>
+                    </div>
+                    <div class="payment-method-option" onclick="selectPayment('redot')" id="pay-redot">
+                        <i class="fas fa-credit-card"></i>
+                        <div>
+                            <div style="font-weight: 600;">RedotPay</div>
+                            <div style="font-size: 0.85rem; color: var(--text-muted);">Manual payment</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="payment-details" id="payment-details">
+                    <!-- Payment details loaded dynamically -->
+                </div>
+            </div>
+        </div>
+
+        <div class="checkout-summary">
+            <h3 style="margin-bottom: 1.5rem;">Order Summary</h3>
+            <div id="checkout-items">
+                <!-- Items loaded dynamically -->
+            </div>
+            <div class="checkout-total">
+                <span>Total</span>
+                <span id="checkout-total" style="color: var(--neon-cyan); font-size: 1.5rem;">$0.00</span>
+            </div>
+            <button class="btn btn-primary w-full" style="margin-top: 1.5rem;" id="place-order-btn" onclick="placeOrder()">
+                <i class="fas fa-lock"></i> Place Order
+            </button>
+            <p style="text-align: center; margin-top: 1rem; font-size: 0.8rem; color: var(--text-muted);">
+                <i class="fas fa-shield-alt"></i> Secure checkout powered by NovaKeys
+            </p>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="order-success-modal">
+        <div class="modal" style="max-width: 500px; text-align: center;">
+            <div class="modal-body" style="padding: 3rem 2rem;">
+                <div style="width: 80px; height: 80px; border-radius: 50%; background: rgba(0, 245, 212, 0.1); border: 2px solid var(--neon-cyan); display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem;">
+                    <i class="fas fa-check" style="font-size: 2rem; color: var(--neon-cyan);"></i>
+                </div>
+                <h2 style="margin-bottom: 1rem;">Order Placed Successfully!</h2>
+                <p style="color: var(--text-secondary); margin-bottom: 0.5rem;">Your order ID:</p>
+                <code id="success-order-id" style="display: block; background: var(--bg-glass); padding: 1rem; border-radius: var(--radius-md); font-size: 1.1rem; margin-bottom: 1.5rem; color: var(--neon-blue);"></code>
+                <p id="success-msg" style="color: var(--text-secondary); margin-bottom: 1.5rem;">You will receive a confirmation email shortly.</p>
+                <a href="index.html" class="btn btn-primary">Continue Shopping</a>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-bottom" style="border-top: none; padding-top: 0;">
+                <p class="footer-copyright">&copy; 2024 NovaKeys. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="js/firebase-config.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        let selectedPayment = 'paypal';
+        let currentOrderId = '';
+        // PAYMENT_CURRENCY is declared once in js/app.js and exposed as window.PAYMENT_CURRENCY.
+        // It used to be re-declared here with `const`, which is a global redeclaration of the
+        // `const` in app.js: the browser threw "SyntaxError: Identifier 'PAYMENT_CURRENCY' has
+        // already been declared" and THIS ENTIRE INLINE SCRIPT never ran — so placeOrder(),
+        // selectPayment() and the auth gate did not exist and checkout hung on
+        // "Checking your account...". Do not re-declare it here.
+        const CHECKOUT_CURRENCY = window.PAYMENT_CURRENCY;
+
+        function enabledMethods() {
+            const s = AppState.settings || {};
+            return {
+                paypal: s.enablePaypal !== false,
+                baridi: s.enableBaridiMob !== false,
+                redot: s.enableRedotPay !== false
+            };
+        }
+
+        function selectPayment(method) {
+            if (!enabledMethods()[method]) { UI.showToast('This payment method is currently unavailable.', 'error'); return; }
+            selectedPayment = method;
+            document.querySelectorAll('.payment-method-option').forEach(el => el.classList.remove('selected'));
+            document.getElementById('pay-' + method).classList.add('selected');
+            const detailsContainer = document.getElementById('payment-details');
+            const s = AppState.settings || {};
+
+            if (method === 'paypal') {
+                const safeEmail = _e(s.paypalEmail || 'N/A');
+                const emailJs = _safeId(s.paypalEmail || '');
+                detailsContainer.innerHTML = `
+                    <p style="color:var(--text-secondary);font-size:0.9rem;margin-bottom:0.75rem;">Send the exact amount via PayPal (Currency: USD) to:</p>
+                    <div style="display:flex;align-items:center;gap:0.5rem;margin-bottom:1rem;">
+                        <code style="background:var(--bg-primary);padding:0.75rem 1rem;border-radius:var(--radius-sm);font-family:monospace;flex:1;word-break:break-all;">${safeEmail}</code>
+                        <button class="btn btn-glass btn-sm" onclick="navigator.clipboard.writeText('${emailJs}')"><i class="fas fa-copy"></i></button>
+                    </div>
+                    <div class="form-group"><label class="form-label">PayPal Transaction ID *</label>
+                    <input type="text" id="paypal-transaction" class="form-input" placeholder="e.g. 8AB12345CD678901E"></div>
+                    <div class="form-group" style="margin-top:0.75rem;"><label class="form-label">Upload Payment Receipt (JPG/PNG/PDF, max 5MB) *</label>
+                    <input type="file" id="paypal-receipt" accept="image/jpeg,image/png,application/pdf" class="form-input"></div>`;
+            } else if (method === 'baridi') {
+                Payments.initBaridiMob('payment-details', s.baridiMobRip);
+                if (s.baridiInstructions) detailsContainer.insertAdjacentHTML('beforeend', `<div style="margin-top:0.75rem;padding:0.75rem;background:var(--bg-glass);border-radius:var(--radius-sm);font-size:0.85rem;color:var(--text-secondary);"><i class="fas fa-info-circle" style="color:var(--neon-blue);"></i> ${s.baridiInstructions}</div>`);
+            } else if (method === 'redot') {
+                Payments.initRedotPay('payment-details', s.redotPayId);
+                if (s.redotInstructions) detailsContainer.insertAdjacentHTML('beforeend', `<div style="margin-top:0.75rem;padding:0.75rem;background:var(--bg-glass);border-radius:var(--radius-sm);font-size:0.85rem;color:var(--text-secondary);"><i class="fas fa-info-circle" style="color:var(--neon-blue);"></i> ${s.redotInstructions}</div>`);
+            }
+            // The final charged currency and amount are enforced server-side by Firestore Rules
+            // from the payment method and each product's stored price — this block is a
+            // display-only preview so the customer knows what to expect before paying.
+            //
+            // BaridiMob charges in DZD using each product's separate, admin-set `priceDZD`
+            // (see js/app.js Orders.create) — never the USD `price` shown everywhere else on
+            // the site. Previously this just relabeled the USD cart total as "X DZD", which was
+            // off by two orders of magnitude versus what Orders.create actually charged.
+            const totalEl = document.getElementById('checkout-total');
+            if (totalEl) {
+                if (method === 'baridi') {
+                    const unavailable = AppState.cart.filter(item => {
+                        const p = AppState.products.find(prod => prod.id === item.productId);
+                        return !p || !(Number(p.priceDZD) > 0);
+                    });
+                    if (unavailable.length > 0) {
+                        totalEl.textContent = 'Unavailable';
+                        totalEl.style.color = 'var(--neon-pink)';
+                        document.getElementById('place-order-btn').disabled = true;
+                        UI.showToast(`${unavailable[0].name} isn't available for BaridiMob (DZD) payment yet. Please choose PayPal, RedotPay, or remove it from your cart.`, 'error');
+                    } else {
+                        const dzdTotal = AppState.cart.reduce((sum, item) => {
+                            const p = AppState.products.find(prod => prod.id === item.productId);
+                            return sum + (Number(p.priceDZD) || 0) * item.quantity;
+                        }, 0);
+                        totalEl.textContent = `${dzdTotal.toFixed(2)} DZD`;
+                        totalEl.style.color = '';
+                        document.getElementById('place-order-btn').disabled = false;
+                    }
+                } else {
+                    totalEl.textContent = `${Cart.getTotal().toFixed(2)} ${CHECKOUT_CURRENCY[method] || 'USD'}`;
+                    totalEl.style.color = '';
+                    document.getElementById('place-order-btn').disabled = false;
+                }
+            }
+        }
+
+        function renderCheckout() {
+            const itemsContainer = document.getElementById('checkout-items');
+            if (AppState.cart.length === 0) {
+                itemsContainer.innerHTML = '<p style="color: var(--text-muted); text-align: center; padding: 2rem;">Your cart is empty</p>';
+                document.getElementById('place-order-btn').disabled = true;
+                document.getElementById('place-order-btn').style.opacity = '0.5';
+                return;
+            }
+            itemsContainer.innerHTML = AppState.cart.map(item => `
+                <div class="checkout-item">
+                    <img src="${_safeImg(item.image)}" alt="${_e(item.name)}">
+                    <div class="checkout-item-info">
+                        <h4>${_e(item.name)}</h4>
+                        <p>Qty: ${item.quantity} x ${Utils.formatPrice(item.price)}</p>
+                    </div>
+                    <span style="font-weight: 700;">${Utils.formatPrice(item.price * item.quantity)}</span>
+                </div>
+            `).join('');
+
+            const en = enabledMethods();
+            ['paypal', 'baridi', 'redot'].forEach(m => {
+                const el = document.getElementById('pay-' + m);
+                if (el) el.style.display = en[m] ? '' : 'none';
+            });
+            selectPayment(en.paypal ? 'paypal' : (en.baridi ? 'baridi' : 'redot'));
+        }
+
+        async function placeOrder() {
+            const method = selectedPayment;
+            const firstName = document.getElementById('firstName').value.trim();
+            const lastName = document.getElementById('lastName').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const phone = document.getElementById('phone').value.trim();
+            const notes = document.getElementById('notes').value.trim();
+
+            if (!firstName || !lastName || !email || !phone) { UI.showToast('Please fill in all required fields.', 'error'); return; }
+            if (!Utils.validateEmail(email)) { UI.showToast('Please enter a valid email address.', 'error'); return; }
+
+            // All payment methods are external & manual: customer pays outside the site,
+            // then provides Transaction ID + receipt. Never auto-confirm payment.
+            const txIdEl = document.getElementById(method + '-transaction');
+            const transactionId = txIdEl ? txIdEl.value.trim() : '';
+            const receiptInput = document.getElementById(method + '-receipt');
+            const receiptFile = (receiptInput && receiptInput.files && receiptInput.files[0]) || null;
+
+            if (!transactionId || transactionId.length > 120) { UI.showToast('Please enter a valid Transaction ID.', 'error'); return; }
+            if (!receiptFile) { UI.showToast('Please upload your payment receipt.', 'error'); return; }
+
+            const placeBtn = document.getElementById('place-order-btn');
+            placeBtn.disabled = true;
+
+            // STEP 1: create the order. Price/subtotal/total/currency are re-read from Firestore and
+            // re-validated by Firestore Rules on write; the client's own numbers are never trusted.
+            //
+            // If STEP 2 below failed on a previous click, the order already exists and is sitting at
+            // pending_payment. Reuse it instead of creating a second order for the same payment —
+            // otherwise every retry left another orphan order in the admin queue.
+            if (!currentOrderId) {
+                const result = await Orders.create({
+                    items: AppState.cart.map(i => ({ productId: i.productId, quantity: i.quantity })),
+                    customer: { firstName, lastName, email, phone },
+                    paymentMethod: method,
+                    paymentReference: transactionId,
+                    notes
+                });
+                if (!result.success) { UI.showToast(result.error || 'Failed to place order. Please try again.', 'error'); placeBtn.disabled = false; return; }
+                currentOrderId = result.orderId;
+            } else {
+                UI.showToast('Retrying receipt submission for your existing order...', 'info');
+            }
+
+            // STEP 2: send the receipt to the admin email via the Google Apps Script Web App
+            UI.showToast('Submitting your payment receipt...', 'info');
+            const r = await Orders.submitReceipt(currentOrderId, transactionId, receiptFile);
+            if (!r.success) {
+                // Never claim success — the order stays pending_payment and can be retried
+                UI.showToast(r.error || "We couldn't submit your payment receipt. Please try again.", 'error');
+                placeBtn.disabled = false;
+                return;
+            }
+
+            Cart.clear();
+            document.getElementById('success-order-id').textContent = currentOrderId;
+            const successMsg = document.getElementById('success-msg');
+            if (successMsg) successMsg.textContent = 'Your order is pending payment verification. You will be notified by email once confirmed.';
+            UI.openModal('order-success-modal');
+        }
+
+        // Checkout requires an account: submitPaymentReceipt and createOrder both require auth, and
+        // ownership is checked server-side by UID. There is no guest checkout.
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.IS_DEMO_MODE) {
+                document.getElementById('checkout-auth-overlay').innerHTML =
+                    '<p style="color:var(--text-muted);">Demo mode: connect Firebase to enable checkout.</p>';
+                return;
+            }
+            if (!window.firebaseAuth) {
+                window.location.replace('login.html?redirect=checkout.html');
+                return;
+            }
+            window.firebaseAuth.onAuthStateChanged((user) => {
+                if (!user) {
+                    window.location.replace('login.html?redirect=checkout.html');
+                    return;
+                }
+                document.getElementById('checkout-auth-overlay').style.display = 'none';
+                document.getElementById('checkout-container').style.display = 'grid';
+                const emailInput = document.getElementById('email');
+                if (emailInput && !emailInput.value) emailInput.value = user.email || '';
+                Products.loadSettings(() => {
+                    renderCheckout();
+                });
+            });
+        });
+        </script>
+</body>
+</html>

@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - NovaKeys</title>
+    <link rel="icon" type="image/png" href="../assets/logo-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="../css/style.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        .auth-check-overlay {
+            position: fixed;
+            inset: 0;
+            background: var(--bg-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            flex-direction: column;
+            gap: 1rem;
+        }
+        .auth-check-overlay.hidden { display: none; }
+        .auth-check-overlay i { font-size: 2rem; color: var(--neon-blue); }
+        .auth-check-overlay p { color: var(--text-muted); font-size: 0.9rem; }
+        .auth-error-box {
+            background: rgba(255, 45, 149, 0.1);
+            border: 1px solid rgba(255, 45, 149, 0.3);
+            color: var(--neon-pink);
+            padding: 1rem 1.5rem;
+            border-radius: var(--radius-md);
+            max-width: 400px;
+            text-align: center;
+            display: none;
+        }
+        .auth-error-box.visible { display: block; }
+        .cms-tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        .cms-tab { padding: 0.5rem 1rem; background: var(--bg-glass); border: 1px solid var(--border-glass); border-radius: var(--radius-md); color: var(--text-secondary); cursor: pointer; font-size: 0.9rem; }
+        .cms-tab.active { background: var(--gradient-primary); color: #fff; border-color: transparent; }
+        .cms-panel { display: none; }
+        .cms-panel.active { display: block; }
+        .specs-editor { display: grid; grid-template-columns: 1fr 1fr auto; gap: 0.5rem; margin-bottom: 0.5rem; }
+        .faq-editor { background: var(--bg-glass); padding: 1rem; border-radius: var(--radius-md); margin-bottom: 1rem; }
+        .status-pending_payment { background: rgba(255,45,149,0.15); color: var(--neon-pink); }
+        .status-payment_submitted, .status-payment_review { background: rgba(184,41,221,0.15); color: var(--neon-purple); }
+        .status-paid, .status-processing { background: rgba(0,212,255,0.15); color: var(--neon-blue); }
+        .status-completed { background: rgba(0,245,212,0.15); color: var(--neon-cyan); }
+    </style>
+</head>
+<body class="admin-body">
+
+    <div id="auth-check-overlay" class="auth-check-overlay">
+        <i class="fas fa-spinner fa-spin"></i>
+        <p>Checking authentication...</p>
+        <div id="auth-error-box" class="auth-error-box">
+            <i class="fas fa-exclamation-circle"></i>
+            <span id="auth-error-text">Access denied</span>
+            <div style="margin-top: 1rem;"><a href="login.html" class="btn btn-primary btn-sm">Go to Login</a></div>
+        </div>
+    </div>
+
+    <div id="admin-dashboard" style="display:none;">
+        <aside class="admin-sidebar" id="admin-sidebar">
+            <div class="admin-sidebar-header">
+                <a href="../index.html" class="nav-logo" style="display:flex;align-items:center;gap:0.75rem;">
+                    <img src="../assets/logo.png" alt="NovaKeys" style="height:36px;">
+                    <span style="font-family:var(--font-display);font-size:1.25rem;font-weight:700;background:var(--gradient-primary);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">NovaKeys</span>
+                </a>
+                <p style="font-size:0.8rem;color:var(--text-muted);margin-top:0.5rem;" id="current-date"></p>
+            </div>
+            <nav class="admin-sidebar-nav">
+                <a href="#" class="admin-sidebar-link active" data-section="dashboard" onclick="showSection('dashboard')"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+                <a href="#" class="admin-sidebar-link" data-section="products" onclick="showSection('products')"><i class="fas fa-box"></i> Products</a>
+                <a href="#" class="admin-sidebar-link" data-section="categories" onclick="showSection('categories')"><i class="fas fa-tags"></i> Categories</a>
+                <a href="#" class="admin-sidebar-link" data-section="keys" onclick="showSection('keys')"><i class="fas fa-key"></i> Product Keys</a>
+                <a href="#" class="admin-sidebar-link" data-section="orders" onclick="showSection('orders')"><i class="fas fa-shopping-bag"></i> Orders
+                    <span id="order-badge" style="display:none;margin-left:auto;background:var(--neon-pink);color:#fff;font-size:0.7rem;padding:0.15rem 0.5rem;border-radius:10px;"></span>
+                </a>
+                <a href="#" class="admin-sidebar-link" data-section="customers" onclick="showSection('customers')"><i class="fas fa-users"></i> Customers</a>
+                <a href="#" class="admin-sidebar-link" data-section="settings" onclick="showSection('settings')"><i class="fas fa-cog"></i> Settings</a>
+                <a href="#" class="admin-sidebar-link" data-section="cms" onclick="showSection('cms')"><i class="fas fa-paint-brush"></i> CMS</a>
+                <a href="#" class="admin-sidebar-link" data-section="import-export" onclick="showSection('import-export')"><i class="fas fa-file-import"></i> Import / Export</a>
+                <a href="#" class="admin-sidebar-link" data-section="backup" onclick="showSection('backup')"><i class="fas fa-database"></i> Backup / Restore</a>
+                <a href="#" class="admin-sidebar-link" data-section="activity" onclick="showSection('activity')"><i class="fas fa-history"></i> Activity Log</a>
+            </nav>
+            <div style="padding:1rem;border-top:1px solid var(--border-glass);">
+                <button class="btn btn-glass w-full" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+            </div>
+        </aside>
+        <div class="admin-sidebar-overlay" onclick="toggleSidebar()"></div>
+
+        <main class="admin-main">
+            <div class="admin-header">
+                <button class="nav-menu-btn" onclick="toggleSidebar()" style="display:none;"><i class="fas fa-bars"></i></button>
+                <h2 class="admin-title">Admin Dashboard</h2>
+                <div style="display:flex;gap:0.75rem;">
+                    <button class="btn btn-glass btn-sm" onclick="refreshDashboard()"><i class="fas fa-sync-alt"></i> Refresh</button>
+                    <a href="../index.html" class="btn btn-glass btn-sm" target="_blank"><i class="fas fa-external-link-alt"></i> View Site</a>
+                </div>
+            </div>
+
+            <!-- Dashboard -->
+            <section class="admin-section" id="section-dashboard" style="display:block;">
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="stat-icon blue"><i class="fas fa-shopping-bag"></i></div><div class="stat-info"><h3 id="stat-total-orders">0</h3><p>Total Orders</p></div></div>
+                    <div class="stat-card"><div class="stat-icon cyan"><i class="fas fa-check-circle"></i></div><div class="stat-info"><h3 id="stat-completed">0</h3><p>Completed</p></div></div>
+                    <div class="stat-card"><div class="stat-icon pink"><i class="fas fa-clock"></i></div><div class="stat-info"><h3 id="stat-pending">0</h3><p>Pending</p></div></div>
+                    <div class="stat-card"><div class="stat-icon purple"><i class="fas fa-dollar-sign"></i></div><div class="stat-info"><h3 id="stat-revenue">$0.00</h3><p>Revenue</p></div></div>
+                    <div class="stat-card"><div class="stat-icon blue"><i class="fas fa-key"></i></div><div class="stat-info"><h3 id="stat-keys">0</h3><p>Available Keys</p></div></div>
+                    <div class="stat-card"><div class="stat-icon cyan"><i class="fas fa-users"></i></div><div class="stat-info"><h3 id="stat-customers">0</h3><p>Customers</p></div></div>
+                </div>
+                <div class="data-table-wrapper">
+                    <div class="data-table-header"><h3><i class="fas fa-clock"></i> Recent Orders</h3></div>
+                    <div id="recent-orders" style="padding:1rem;"><div style="padding:2rem;text-align:center;color:var(--text-muted);">No orders yet</div></div>
+                </div>
+            </section>
+
+            <!-- Products -->
+            <section class="admin-section" id="section-products" style="display:none;">
+                <div class="data-table-header" style="margin-bottom:1.5rem;">
+                    <h3><i class="fas fa-box"></i> Products</h3>
+                    <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+                        <input type="text" id="product-search" class="form-input" placeholder="Search products..." style="width:220px;" oninput="filterProducts()">
+                        <select id="product-filter-category" class="form-select" style="width:160px;" onchange="filterProducts()"><option value="">All Categories</option></select>
+                        <button class="btn btn-primary" onclick="openProductModal()"><i class="fas fa-plus"></i> Add Product</button>
+                    </div>
+                </div>
+                <div class="data-table-wrapper">
+                    <table class="data-table">
+                        <thead><tr><th>Product</th><th>Category</th><th>Platform</th><th>Price</th><th>Stock</th><th>Status</th><th>Actions</th></tr></thead>
+                        <tbody id="products-tbody"><tr><td colspan="7" style="text-align:center;padding:2rem;">Loading products...</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Categories -->
+            <section class="admin-section" id="section-categories" style="display:none;">
+                <div class="data-table-header" style="margin-bottom:1.5rem;">
+                    <h3><i class="fas fa-tags"></i> Categories</h3>
+                    <button class="btn btn-primary" onclick="openCategoryModal()"><i class="fas fa-plus"></i> Add Category</button>
+                </div>
+                <div class="data-table-wrapper">
+                    <table class="data-table">
+                        <thead><tr><th>Name</th><th>ID</th><th>Order</th><th>Status</th><th>Actions</th></tr></thead>
+                        <tbody id="categories-tbody"><tr><td colspan="5" style="text-align:center;padding:2rem;">Loading categories...</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Product Keys -->
+            <section class="admin-section" id="section-keys" style="display:none;">
+                <div class="data-table-header" style="margin-bottom:1.5rem;">
+                    <h3><i class="fas fa-key"></i> Product Keys</h3>
+                    <div style="display:flex;gap:0.75rem;flex-wrap:wrap;">
+                        <select id="keys-filter-product" class="form-select" style="width:220px;" onchange="Admin.loadKeys()"><option value="">All Products</option></select>
+                        <button class="btn btn-primary" onclick="Admin.openKeyModal()"><i class="fas fa-plus"></i> Add Keys</button>
+                    </div>
+                </div>
+                <div class="data-table-wrapper">
+                    <table class="data-table">
+                        <thead><tr><th>Key</th><th>Product</th><th>Status</th><th>Order</th><th>Actions</th></tr></thead>
+                        <tbody id="keys-tbody"><tr><td colspan="5" style="text-align:center;padding:2rem;">Loading keys...</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Orders -->
+            <section class="admin-section" id="section-orders" style="display:none;">
+                <div class="data-table-header" style="margin-bottom:1.5rem;">
+                    <h3><i class="fas fa-shopping-bag"></i> Orders</h3>
+                    <select id="order-filter-status" class="form-select" style="width:180px;" onchange="filterOrders()">
+                        <option value="">All Statuses</option>
+                        <option value="pending_payment">Pending Payment</option>
+                        <option value="payment_submitted">Payment Submitted</option>
+                        <option value="payment_review">Payment Review</option>
+                        <option value="paid">Paid</option>
+                        <option value="processing">Processing</option>
+                        <option value="completed">Completed</option>
+                        <option value="rejected">Rejected</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                </div>
+                <div class="data-table-wrapper">
+                    <table class="data-table">
+                        <thead><tr><th>Order ID</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Date</th><th>Actions</th></tr></thead>
+                        <tbody id="orders-tbody"><tr><td colspan="8" style="text-align:center;padding:2rem;">Loading orders...</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Customers -->
+            <section class="admin-section" id="section-customers" style="display:none;">
+                <div class="data-table-header" style="margin-bottom:1.5rem;"><h3><i class="fas fa-users"></i> Customers</h3></div>
+                <div class="data-table-wrapper">
+                    <table class="data-table">
+                        <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Orders</th><th>Total Spent</th><th>Joined</th></tr></thead>
+                        <tbody id="customers-tbody"><tr><td colspan="6" style="text-align:center;padding:2rem;">Loading customers...</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Settings -->
+            <section class="admin-section" id="section-settings" style="display:none;">
+                <h3 style="margin-bottom:1.5rem;"><i class="fas fa-cog" style="color:var(--neon-blue);"></i> Site Settings</h3>
+                <div class="glass-card" style="padding:2rem;max-width:700px;">
+                    <div class="form-group"><label class="form-label">Site Name</label><input type="text" id="setting-site-name" class="form-input" placeholder="NovaKeys"></div>
+                    <div class="form-group"><label class="form-label">Site Description</label><input type="text" id="setting-description" class="form-input" placeholder="Premium Digital Marketplace"></div>
+                    <div class="form-group"><label class="form-label">Currency</label>
+                        <select id="setting-currency" class="form-select"><option value="USD">USD ($)</option><option value="EUR">EUR (€)</option><option value="GBP">GBP (£)</option><option value="DZD">DZD (د.ج)</option></select>
+                    </div>
+                    <div style="border-top:1px solid var(--border-glass);margin:1.5rem 0;padding-top:1.5rem;">
+                        <h4 style="margin-bottom:1rem;"><i class="fas fa-credit-card" style="color:var(--neon-purple);"></i> Payment Methods</h4>
+                        <div class="form-group" style="display:flex;align-items:center;gap:0.75rem;"><input type="checkbox" id="enable-paypal" style="width:18px;height:18px;accent-color:var(--neon-blue);"><label for="enable-paypal" style="color:var(--text-secondary);">Enable PayPal</label></div>
+                        <div class="form-group"><label class="form-label">PayPal Email</label><input type="email" id="setting-paypal-email" class="form-input" placeholder="payments@novakeys.com"></div>
+                        <div class="form-group"><label class="form-label">PayPal Client ID (legacy, optional)</label><input type="text" id="setting-paypal" class="form-input" placeholder="YOUR_PAYPAL_CLIENT_ID"></div>
+                        <div class="form-group" style="display:flex;align-items:center;gap:0.75rem;margin-top:1rem;"><input type="checkbox" id="enable-baridi" style="width:18px;height:18px;accent-color:var(--neon-blue);"><label for="enable-baridi" style="color:var(--text-secondary);">Enable BaridiMob</label></div>
+                        <div class="form-group"><label class="form-label">BaridiMob RIP</label><input type="text" id="setting-baridi" class="form-input" placeholder="12345678901234567890"></div>
+                        <div class="form-group"><label class="form-label">BaridiMob Instructions</label><textarea id="setting-baridi-instructions" class="form-textarea" placeholder="Payment instructions for customers..."></textarea></div>
+                        <div class="form-group" style="display:flex;align-items:center;gap:0.75rem;margin-top:1rem;"><input type="checkbox" id="enable-redot" style="width:18px;height:18px;accent-color:var(--neon-blue);"><label for="enable-redot" style="color:var(--text-secondary);">Enable RedotPay</label></div>
+                        <div class="form-group"><label class="form-label">RedotPay Account ID</label><input type="text" id="setting-redot" class="form-input" placeholder="novakeys@redotpay"></div>
+                        <div class="form-group"><label class="form-label">RedotPay Instructions</label><textarea id="setting-redot-instructions" class="form-textarea" placeholder="Payment instructions for customers..."></textarea></div>
+                    </div>
+                    <div style="border-top:1px solid var(--border-glass);margin:1.5rem 0;padding-top:1.5rem;">
+                        <h4 style="margin-bottom:1rem;"><i class="fas fa-headset" style="color:var(--neon-cyan);"></i> Contact</h4>
+                        <div class="form-group"><label class="form-label">WhatsApp Number</label><input type="text" id="setting-whatsapp" class="form-input" placeholder="+1234567890"></div>
+                        <div class="form-group"><label class="form-label">Email Address</label><input type="email" id="setting-email" class="form-input" placeholder="support@novakeys.com"></div>
+                    </div>
+                    <button class="btn btn-primary" onclick="saveSettings()"><i class="fas fa-save"></i> Save Settings</button>
+                </div>
+            </section>
+
+            <!-- CMS -->
+            <section class="admin-section" id="section-cms" style="display:none;">
+                <h3 style="margin-bottom:1.5rem;"><i class="fas fa-paint-brush" style="color:var(--neon-purple);"></i> Content Management</h3>
+                <div class="cms-tabs">
+                    <button class="cms-tab active" onclick="switchCMSTab(this, 'cms-homepage')">Homepage</button>
+                    <button class="cms-tab" onclick="switchCMSTab(this, 'cms-footer')">Footer</button>
+                    <button class="cms-tab" onclick="switchCMSTab(this, 'cms-faq')">FAQ</button>
+                    <button class="cms-tab" onclick="switchCMSTab(this, 'cms-seo')">SEO</button>
+                    <button class="cms-tab" onclick="switchCMSTab(this, 'cms-announce')">Announcement</button>
+                </div>
+
+                <div class="cms-panel active" id="cms-homepage">
+                    <div class="glass-card" style="padding:2rem;max-width:700px;">
+                        <h4 style="margin-bottom:1rem;">Hero Section</h4>
+                        <div class="form-group"><label class="form-label">Title</label><input type="text" id="cms-hero-title" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">Subtitle</label><input type="text" id="cms-hero-subtitle" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">Description</label><textarea id="cms-hero-desc" class="form-textarea"></textarea></div>
+                        <div class="form-group"><label class="form-label">Button Text</label><input type="text" id="cms-hero-btn" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">Button Link</label><input type="text" id="cms-hero-link" class="form-input"></div>
+                        <h4 style="margin:1.5rem 0 1rem;">Section Titles</h4>
+                        <div class="form-group"><label class="form-label">Featured Title</label><input type="text" id="cms-featured-title" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">Trending Title</label><input type="text" id="cms-trending-title" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">Best Sellers Title</label><input type="text" id="cms-bestseller-title" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">Latest Title</label><input type="text" id="cms-latest-title" class="form-input"></div>
+                        <button class="btn btn-primary" onclick="saveCMS('homepage')"><i class="fas fa-save"></i> Save Homepage</button>
+                    </div>
+                </div>
+
+                <div class="cms-panel" id="cms-footer">
+                    <div class="glass-card" style="padding:2rem;max-width:700px;">
+                        <div class="form-group"><label class="form-label">Footer Description</label><textarea id="cms-footer-desc" class="form-textarea"></textarea></div>
+                        <div class="form-group"><label class="form-label">Facebook URL</label><input type="text" id="cms-facebook" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">Twitter URL</label><input type="text" id="cms-twitter" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">Instagram URL</label><input type="text" id="cms-instagram" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">Discord URL</label><input type="text" id="cms-discord" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">YouTube URL</label><input type="text" id="cms-youtube" class="form-input"></div>
+                        <button class="btn btn-primary" onclick="saveCMS('footer')"><i class="fas fa-save"></i> Save Footer</button>
+                    </div>
+                </div>
+
+                <div class="cms-panel" id="cms-faq">
+                    <div class="glass-card" style="padding:2rem;max-width:700px;">
+                        <div id="cms-faq-container"></div>
+                        <button class="btn btn-glass" onclick="addFAQRow()" style="margin-bottom:1rem;"><i class="fas fa-plus"></i> Add FAQ</button>
+                        <button class="btn btn-primary" onclick="saveCMS('faq')"><i class="fas fa-save"></i> Save FAQ</button>
+                    </div>
+                </div>
+
+                <div class="cms-panel" id="cms-seo">
+                    <div class="glass-card" style="padding:2rem;max-width:700px;">
+                        <div class="form-group"><label class="form-label">Page Title</label><input type="text" id="cms-seo-title" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">Meta Description</label><textarea id="cms-seo-desc" class="form-textarea"></textarea></div>
+                        <div class="form-group"><label class="form-label">OG Title</label><input type="text" id="cms-seo-og-title" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">OG Description</label><textarea id="cms-seo-og-desc" class="form-textarea"></textarea></div>
+                        <div class="form-group"><label class="form-label">OG Image URL</label><input type="text" id="cms-seo-og-image" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">Canonical URL</label><input type="text" id="cms-seo-canonical" class="form-input"></div>
+                        <button class="btn btn-primary" onclick="saveCMS('seo')"><i class="fas fa-save"></i> Save SEO</button>
+                    </div>
+                </div>
+
+                <div class="cms-panel" id="cms-announce">
+                    <div class="glass-card" style="padding:2rem;max-width:700px;">
+                        <div class="form-group" style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1rem;">
+                            <input type="checkbox" id="cms-announce-active" style="width:18px;height:18px;accent-color:var(--neon-blue);">
+                            <label for="cms-announce-active" style="color:var(--text-secondary);">Show Announcement Banner</label>
+                        </div>
+                        <div class="form-group"><label class="form-label">Announcement Text</label><input type="text" id="cms-announce-text" class="form-input"></div>
+                        <div class="form-group"><label class="form-label">Link URL (optional)</label><input type="text" id="cms-announce-link" class="form-input"></div>
+                        <button class="btn btn-primary" onclick="saveCMS('announcement')"><i class="fas fa-save"></i> Save Announcement</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Import / Export -->
+            <section class="admin-section" id="section-import-export" style="display:none;">
+                <h3 style="margin-bottom:1.5rem;"><i class="fas fa-file-import" style="color:var(--neon-blue);"></i> Import / Export</h3>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;">
+                    <div class="glass-card" style="padding:2rem;">
+                        <h4 style="margin-bottom:1rem;"><i class="fas fa-file-export"></i> Export Products</h4>
+                        <p style="color:var(--text-secondary);margin-bottom:1.5rem;font-size:0.9rem;">Download all products as Excel.</p>
+                        <button class="btn btn-primary w-full" onclick="exportProducts()"><i class="fas fa-download"></i> Export to Excel</button>
+                    </div>
+                    <div class="glass-card" style="padding:2rem;">
+                        <h4 style="margin-bottom:1rem;"><i class="fas fa-file-import"></i> Import Products</h4>
+                        <p style="color:var(--text-secondary);margin-bottom:1.5rem;font-size:0.9rem;">Upload Excel to bulk import.</p>
+                        <input type="file" id="import-file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importProducts(this)">
+                        <button class="btn btn-primary w-full" onclick="document.getElementById('import-file').click()"><i class="fas fa-upload"></i> Import from Excel</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Backup / Restore -->
+            <section class="admin-section" id="section-backup" style="display:none;">
+                <h3 style="margin-bottom:1.5rem;"><i class="fas fa-database" style="color:var(--neon-purple);"></i> Backup / Restore</h3>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;">
+                    <div class="glass-card" style="padding:2rem;">
+                        <h4 style="margin-bottom:1rem;"><i class="fas fa-download"></i> Backup Data</h4>
+                        <p style="color:var(--text-secondary);margin-bottom:1.5rem;font-size:0.9rem;">Download JSON backup of all collections.</p>
+                        <button class="btn btn-primary w-full" onclick="backupData()"><i class="fas fa-file-download"></i> Download Backup</button>
+                    </div>
+                    <div class="glass-card" style="padding:2rem;">
+                        <h4 style="margin-bottom:1rem;"><i class="fas fa-upload"></i> Restore Data</h4>
+                        <p style="color:var(--text-secondary);margin-bottom:1.5rem;font-size:0.9rem;">Restore from JSON backup.</p>
+                        <input type="file" id="restore-file" accept=".json" style="margin-bottom:1rem;">
+                        <button class="btn btn-primary w-full" onclick="restoreData()"><i class="fas fa-undo"></i> Restore Backup</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Activity Log -->
+            <section class="admin-section" id="section-activity" style="display:none;">
+                <h3 style="margin-bottom:1.5rem;"><i class="fas fa-history" style="color:var(--neon-cyan);"></i> Activity Log</h3>
+                <div class="data-table-wrapper">
+                    <table class="data-table">
+                        <thead><tr><th>Action</th><th>Details</th><th>Admin</th><th>Time</th></tr></thead>
+                        <tbody id="activity-tbody"><tr><td colspan="4" style="text-align:center;padding:2rem;">Loading activity logs...</td></tr></tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Product Modal -->
+    <div class="modal-overlay" id="product-modal">
+        <div class="modal" style="max-width:700px;">
+            <div class="modal-header"><h3 class="modal-title" id="product-modal-title">Add Product</h3><button class="modal-close" onclick="UI.closeModal('product-modal')">&times;</button></div>
+            <div class="modal-body">
+                <form id="product-form">
+                    <input type="hidden" id="product-id">
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+                        <div class="form-group"><label class="form-label">Product Name *</label><input type="text" id="product-name" class="form-input" required></div>
+                        <div class="form-group"><label class="form-label">Category *</label><select id="product-category" class="form-select" required></select></div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+                        <div class="form-group"><label class="form-label">Platform *</label><input type="text" id="product-platform" class="form-input" required></div>
+                        <div class="form-group"><label class="form-label">Region</label><input type="text" id="product-region" class="form-input" placeholder="Global"></div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem;">
+                        <div class="form-group"><label class="form-label">Price (USD) *</label><input type="number" id="product-price" class="form-input" step="0.01" min="0" required></div>
+                        <div class="form-group"><label class="form-label">Old Price (USD)</label><input type="number" id="product-old-price" class="form-input" step="0.01" min="0"></div>
+                        <div class="form-group">
+                            <label class="form-label">Price (DZD, for BaridiMob)</label>
+                            <input type="number" id="product-price-dzd" class="form-input" step="1" min="0" placeholder="e.g. 12000">
+                            <p style="font-size:0.75rem;color:var(--text-muted);margin-top:0.25rem;">
+                                BaridiMob charges in DZD, a different currency from the USD price above. Set this explicitly —
+                                it is never auto-converted. Leave blank to keep BaridiMob unavailable for this product;
+                                customers paying by BaridiMob will be asked to choose a different payment method instead.
+                            </p>
+                        </div>
+                        <div class="form-group"><label class="form-label">Stock *</label><input type="number" id="product-stock" class="form-input" min="0" required></div>
+                    </div>
+                    <div class="form-group"><label class="form-label">Image URL</label><input type="text" id="product-image" class="form-input"></div>
+                    <div class="form-group"><label class="form-label">Description</label><textarea id="product-description" class="form-textarea"></textarea></div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem;">
+                        <div class="form-group" style="display:flex;align-items:center;gap:0.5rem;"><input type="checkbox" id="product-featured" style="width:18px;height:18px;"><label for="product-featured" style="color:var(--text-secondary);">Featured</label></div>
+                        <div class="form-group" style="display:flex;align-items:center;gap:0.5rem;"><input type="checkbox" id="product-bestseller" style="width:18px;height:18px;"><label for="product-bestseller" style="color:var(--text-secondary);">Best Seller</label></div>
+                        <div class="form-group" style="display:flex;align-items:center;gap:0.5rem;"><input type="checkbox" id="product-trending" style="width:18px;height:18px;"><label for="product-trending" style="color:var(--text-secondary);">Trending</label></div>
+                        <div class="form-group" style="display:flex;align-items:center;gap:0.5rem;"><input type="checkbox" id="product-instant" style="width:18px;height:18px;" checked><label for="product-instant" style="color:var(--text-secondary);">Instant Delivery</label></div>
+                        <div class="form-group" style="display:flex;align-items:center;gap:0.5rem;"><input type="checkbox" id="product-disabled" style="width:18px;height:18px;"><label for="product-disabled" style="color:var(--text-secondary);">Disable Product (hide from store)</label></div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Specifications</label>
+                        <div id="product-specs-container"></div>
+                        <button type="button" class="btn btn-glass btn-sm" onclick="addSpecRow()" style="margin-top:0.5rem;"><i class="fas fa-plus"></i> Add Spec</button>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-glass" onclick="UI.closeModal('product-modal')">Cancel</button>
+                <button class="btn btn-primary" onclick="saveProduct()"><i class="fas fa-save"></i> Save Product</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Category Modal -->
+    <div class="modal-overlay" id="category-modal">
+        <div class="modal" style="max-width:500px;">
+            <div class="modal-header"><h3 class="modal-title" id="category-modal-title">Add Category</h3><button class="modal-close" onclick="UI.closeModal('category-modal')">&times;</button></div>
+            <div class="modal-body">
+                <form id="category-form">
+                    <input type="hidden" id="category-id-hidden">
+                    <div class="form-group"><label class="form-label">Category ID (URL slug) *</label><input type="text" id="category-id-field" class="form-input" placeholder="gaming" required></div>
+                    <div class="form-group"><label class="form-label">Display Name *</label><input type="text" id="category-name" class="form-input" placeholder="Gaming" required></div>
+                    <div class="form-group"><label class="form-label">Icon Class</label><input type="text" id="category-icon" class="form-input" placeholder="fas fa-gamepad" value="fas fa-tag"></div>
+                    <div class="form-group"><label class="form-label">Sort Order</label><input type="number" id="category-order" class="form-input" value="0" min="0"></div>
+                    <div class="form-group" style="display:flex;align-items:center;gap:0.5rem;"><input type="checkbox" id="category-active" style="width:18px;height:18px;" checked><label for="category-active" style="color:var(--text-secondary);">Active</label></div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-glass" onclick="UI.closeModal('category-modal')">Cancel</button>
+                <button class="btn btn-primary" onclick="saveCategory()"><i class="fas fa-save"></i> Save Category</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Key Modal -->
+    <div class="modal-overlay" id="key-modal">
+        <div class="modal" style="max-width:560px;">
+            <div class="modal-header"><h3 class="modal-title">Add Product Keys</h3><button class="modal-close" onclick="UI.closeModal('key-modal')">&times;</button></div>
+            <div class="modal-body">
+                <div class="form-group"><label class="form-label">Product *</label><select id="key-product" class="form-select"></select></div>
+                <div class="form-group"><label class="form-label">Keys (one per line) *</label><textarea id="key-batch" class="form-textarea" rows="8" placeholder="XXXX-XXXX-XXXX-XXXX&#10;YYYY-YYYY-YYYY-YYYY"></textarea></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-glass" onclick="UI.closeModal('key-modal')">Cancel</button>
+                <button class="btn btn-primary" onclick="Admin.saveKeys()"><i class="fas fa-save"></i> Save Keys</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Order Detail Modal -->
+    <div class="modal-overlay" id="order-detail-modal">
+        <div class="modal" style="max-width:600px;">
+            <div class="modal-header"><h3 class="modal-title" id="order-detail-title">Order Details</h3><button class="modal-close" onclick="UI.closeModal('order-detail-modal')">&times;</button></div>
+            <div class="modal-body" id="order-detail-body"></div>
+            <div class="modal-footer">
+                <button class="btn btn-glass" onclick="UI.closeModal('order-detail-modal')">Close</button>
+                <button class="btn btn-glass" onclick="Admin.resendReceipt(Admin.editingOrderId)" title="The original receipt file is not stored — this resends the order summary only."><i class="fas fa-envelope"></i> Resend Order Email</button>
+                <button class="btn btn-primary" onclick="updateOrderStatus()"><i class="fas fa-save"></i> Save Notes & Status</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Order Status Modal -->
+    <div class="modal-overlay" id="order-status-modal">
+        <div class="modal" style="max-width:400px;">
+            <div class="modal-header"><h3 class="modal-title">Change Order Status</h3><button class="modal-close" onclick="UI.closeModal('order-status-modal')">&times;</button></div>
+            <div class="modal-body">
+                <div class="form-group"><label class="form-label">Status</label>
+                    <select id="order-status-select" class="form-select">
+                        <option value="pending_payment">Pending Payment</option>
+                        <option value="payment_submitted">Payment Submitted</option>
+                        <option value="payment_review">Payment Review</option>
+                        <option value="paid">Paid</option>
+                        <option value="processing">Processing</option>
+                        <option value="completed">Completed</option>
+                        <option value="rejected">Rejected</option>
+                        <option value="cancelled">Cancelled</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-glass" onclick="UI.closeModal('order-status-modal')">Cancel</button>
+                <button class="btn btn-primary" onclick="updateOrderStatus()"><i class="fas fa-save"></i> Update Status</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+    <script src="../js/firebase-config.js"></script>
+    <script src="../js/app.js"></script>
+    <script src="admin.js"></script>
+    <script>
+        function switchCMSTab(btn, panelId) {
+            document.querySelectorAll('.cms-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.cms-panel').forEach(p => p.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(panelId).classList.add('active');
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const overlay = document.getElementById('auth-check-overlay');
+            const dashboard = document.getElementById('admin-dashboard');
+            const errorBox = document.getElementById('auth-error-box');
+            const errorText = document.getElementById('auth-error-text');
+
+            function showError(msg) { errorText.textContent = msg; errorBox.classList.add('visible'); }
+
+            if (window.IS_DEMO_MODE) {
+                console.warn('DEMO MODE: admin panel locked until Firebase is configured.');
+                showError('Demo mode: connect Firebase to access the admin panel.');
+                overlay.querySelector('i')?.classList.remove('fa-spin');
+                return;
+            }
+
+            if (!window.firebaseAuth) {
+                showError('Authentication unavailable. Redirecting...');
+                setTimeout(() => { window.location.href = 'login.html'; }, 2000);
+                return;
+            }
+
+            window.firebaseAuth.onAuthStateChanged(async (user) => {
+                if (!user) { window.location.replace('login.html'); return; }
+                const isAdmin = await window.checkAdmin();
+                if (!isAdmin) {
+                    try { await window.firebaseAuth.signOut(); } catch (e) {}
+                    showError('Access denied. Not an admin account.');
+                    setTimeout(() => { window.location.replace('login.html'); }, 3000);
+                    return;
+                }
+                if (overlay) overlay.classList.add('hidden');
+                if (dashboard) dashboard.style.display = 'block';
+                Admin.init();
+            });
+        });
+    </script>
+</body>
+</html>
